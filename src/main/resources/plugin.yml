@@ -1,0 +1,15 @@
+name: KamitsubakiCore
+version: '${version}'
+main: com.kamitsubakicity.core.KamitsubakiCore
+api-version: '1.20'
+
+commands:
+  kamitsubaki:
+    description: 神椿市核心插件管理指令
+    usage: /kamitsubaki db status
+    permission: kamitsubaki.admin
+
+permissions:
+  kamitsubaki.admin:
+    description: 使用神椿市核心插件管理指令
+    default: op
