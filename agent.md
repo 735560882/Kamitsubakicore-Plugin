@@ -49,20 +49,33 @@ KamitsubakiCore 是神椿市 Minecraft 服务器的自研核心插件，运行�
 - 新增的游戏规则或配置项要写进文档，不要只留在代码里。
 - 不要提交密钥、服务器地址、数据库文件或玩家数据。
 
-## 待补充
-
 ## 构建环境
 
 - 构建工具：Gradle
 - Java 版本：JDK 21
 - 目标运行环境：Paper 1.20.1
 
-## 待补充
+## 代码结构
 
-以下内容目前尚未确定，等项目确定后再补：
+- 包名：`com.kamitsubakicity.core`
+- 按模块分包：`player`、`erosion`、`economy`、`fragment`、`skill`、`roguelike`、`event`、`bridge`、`announcement`、`city`、`admin`
+- 每个模块内部分为 `api`（供其他模块调用）、`service`（规则与结算）、`storage`（数据库读写）
+- 模块之间只通过 `api` 交互，不直接访问其他模块的 `storage`
+- 资源文件放在 `src/main/resources`，数据库迁移脚本放在 `resources/db/migration/`，按版本号命名
 
-- 代码目录结构与包命名
-- 测试与本地调试服务器的搭建方式
-- 代码风格与格式化工具
+## 测试
 
-在这些内容补齐之前，遇到需要做的决定，先在改动说明中写明你的选择，并让负责人确认。
+- 核心规则（侵蚀度增长、经济转账、奖励验证、事件延迟）使用 JUnit 5 编写纯 Java 单元测试，不依赖 Paper 运行
+- 数据库层使用内存 SQLite 做集成测试
+- 与 Paper 相关的逻辑使用 MockBukkit，仅用于关键场景
+- 每个 P0 模块合并前必须有对应测试
+
+## 代码风格
+
+- 使用 Spotless 配合 Google Java Format，合并前执行格式检查
+- 注释和文档使用中文，代码标识符使用英文
+- 配置项统一放在 `config.yml`，并在 `README.md` 中列出每一项的含义
+
+## 本地调试服务器
+
+- 待定：调试服务器的搭建方式尚未确定。
