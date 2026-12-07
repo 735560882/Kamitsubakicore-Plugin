@@ -213,6 +213,12 @@ Core 不取代 Quests，只负责游戏业务层的结算。
 
 Paper 负责让服务器运行，KamitsubakiCore 负责让神椿市按照自己的规则运行。
 
-## 状态
+## 构建与运行
 
-项目处于规划阶段，尚未开始编码。
+使用 JDK 21 执行 `./gradlew build`（Windows 上使用 `gradlew.bat build`）。将
+`build/libs/KamitsubakiCore-0.1.0-SNAPSHOT.jar` 放入 Paper 1.20.1 的 `plugins/` 目录。
+
+首次启动时，插件会在插件数据目录创建 `kamitsubaki.db` 并初始化 `schema_version` 表，
+连接成功后输出“数据库已连接”。在服务端控制台运行 `kamitsubaki db status`，
+或在游戏内以拥有 `kamitsubaki.admin` 权限的身份运行 `/kamitsubaki db status`，
+可查看连接状态和应用数据表数量。
