@@ -11,7 +11,7 @@ P0 包括四组：
 
 ## 说明
 
-- 玩家登录与密码由 **AuthMe** 插件负责。`players` 表中的密码 hash 字段用于配合 AuthMe 的账号体系，Core 不实现独立的密码校验。
+- 玩家注册、登录与密码校验由 **AuthMe** 插件独立负责。Core 不读写 AuthMe 的密码数据，仅通过 UUID 关联游戏数据。
 - 所有任务的参数以 `README.md` 中“已确认的 V1 规则”为准。
 
 ---
@@ -30,7 +30,7 @@ P0 包括四组：
 - **输入**：`README.md` 中已确认的规则参数（侵蚀度阈值、事件延迟等）
 - **输出**：
   - `schema.sql`，包含以下表：
-    - `players`：UUID、密码 hash（由 AuthMe 使用）、组别、存在值、最后登录时间
+    - `players`：UUID、组别、存在值、fG 余额（`fg_balance`，`INTEGER NOT NULL DEFAULT 0`）、最后登录时间
     - `blocks`：街区 ID、侵蚀度、复兴基金、最后更新时间
     - `fg_transactions`：交易 ID、发起者、接收者、金额、抽成、时间戳
     - `event_log`：事件 ID、街区、类型、结果、时间戳
