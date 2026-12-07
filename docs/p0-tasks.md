@@ -130,6 +130,7 @@ P0 包括四组：
 - **输出**：
   - `/kamitsubaki revival fund <街区>` 查询当前复兴基金；
   - `/kamitsubaki revival donate <街区> <金额>` 从玩家 fG 扣除，并累加到街区复兴基金，记录到 `event_log`；
+  - `/kamitsubaki revival set <街区> <金额>` 直接设置街区复兴基金（仅 OP 可用），记录到 `event_log`，用于测试和管理
   - `/kamitsubaki revival top` 按基金排序显示各街区
 - **验收**：捐赠后基金增加，玩家余额减少；排行显示正确
 - **依赖**：4.2
