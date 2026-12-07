@@ -21,7 +21,7 @@ P0 包括四组：
 ### 任务 1.1：SQLite 连接池与初始化
 
 - **输入**：无
-- **输出**：`DatabaseManager` 类，负责打开和关闭 SQLite 连接，支持连接池（HikariCP 或 SQLite 内置），启动时自动建表（若不存在）
+- **输出**：`DatabaseManager` 类，负责打开和关闭 SQLite 连接，支持连接池（HikariCP 或 SQLite 内置），仅初始化迁移版本表 schema_version（若不存在）；业务表由任务 1.2 创建
 - **验收**：插件启动时日志输出“数据库已连接”；`/kamitsubaki db status` 返回连接状态和表数量
 - **依赖**：无
 
@@ -29,7 +29,7 @@ P0 包括四组：
 
 - **输入**：`README.md` 中已确认的规则参数（侵蚀度阈值、事件延迟等）
 - **输出**：
-  - `schema.sql`，包含以下表：
+  - `src/main/resources/db/migration/` 中按版本编号的 SQL 脚本，包含以下表：
     - `players`：UUID、组别、存在值、fG 余额（`fg_balance`，`INTEGER NOT NULL DEFAULT 0`）、最后登录时间
     - `blocks`：街区 ID、侵蚀度、复兴基金、最后更新时间
     - `fg_transactions`：交易 ID、发起者、接收者、金额、抽成、时间戳

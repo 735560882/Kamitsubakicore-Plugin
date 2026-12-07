@@ -218,7 +218,10 @@ Paper 负责让服务器运行，KamitsubakiCore 负责让神椿市按照自己�
 使用 JDK 21 执行 `./gradlew build`（Windows 上使用 `gradlew.bat build`）。将
 `build/libs/KamitsubakiCore-0.1.0-SNAPSHOT.jar` 放入 Paper 1.20.1 的 `plugins/` 目录。
 
-首次启动时，插件会在插件数据目录创建 `kamitsubaki.db` 并初始化 `schema_version` 表，
-连接成功后输出“数据库已连接”。在服务端控制台运行 `kamitsubaki db status`，
-或在游戏内以拥有 `kamitsubaki.admin` 权限的身份运行 `/kamitsubaki db status`，
-可查看连接状态和应用数据表数量。
+首次启动时，连接池只初始化迁移版本表 schema_version。随后 MigrationManager 按版本创建
+players、blocks、fg_transactions 和 event_log，不读写 AuthMe 认证数据。各版本执行成功后
+记录在 schema_version；同一批迁移有失败时整体回滚。新版本脚本放入 db/migration/，每个
+文件一条建表 DDL，并在 MigrationManager 中注册。时间字段使用 Unix 毫秒时间戳。
+
+在控制台运行 kamitsubaki db status 查看连接状态和表数，运行 kamitsubaki db migrate
+手动应用尚未执行的迁移；重复运行不会再次应用。游戏内指令需加 /，且要求 kamitsubaki.admin 权限。

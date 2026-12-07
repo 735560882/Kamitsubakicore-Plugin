@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS blocks (
+    block_id TEXT PRIMARY KEY NOT NULL,
+    erosion REAL NOT NULL DEFAULT 0,
+    revival_fund INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
