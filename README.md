@@ -224,4 +224,14 @@ players、blocks、fg_transactions 和 event_log，不读写 AuthMe 认证数据
 文件一条建表 DDL，并在 MigrationManager 中注册。时间字段使用 Unix 毫秒时间戳。
 
 在控制台运行 kamitsubaki db status 查看连接状态和表数，运行 kamitsubaki db migrate
-手动应用尚未执行的迁移；重复运行不会再次应用。游戏内指令需加 /，且要求 kamitsubaki.admin 权限。
+手动应用尚未执行的迁移；重复运行不会再次应用。这两个数据库指令都要求 `kamitsubaki.admin` 权限。
+
+### 玩家数据
+
+玩家在游戏中使用 `/kamitsubaki player info` 查看自己的组别、存在值和 fG 余额，无需管理员权限。
+新玩家的初始值为 `unset`、100 和 0。数据尚未加载完成时不会展示默认值。
+
+玩家数据统一通过 `player.api.PlayerDataManager` 读写。进服时异步加载并更新最后登录时间，
+退出时保存；保存失败保留快照并记录错误，重新进服时复用，停服前再尝试保存。
+更新函数在数据库队列中执行，不得调用 Bukkit API。写入成功后缓存才可见新值，
+涉及玩家交互的回调需切回服务器主线程。
