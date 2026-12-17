@@ -235,3 +235,13 @@ players、blocks、fg_transactions 和 event_log，不读写 AuthMe 认证数据
 退出时保存；保存失败保留快照并记录错误，重新进服时复用，停服前再尝试保存。
 更新函数在数据库队列中执行，不得调用 Bukkit API。写入成功后缓存才可见新值，
 涉及玩家交互的回调需切回服务器主线程。
+
+### 存在值
+
+玩家可用 `/kamitsubaki existence get` 查看自己的存在值。拥有 `kamitsubaki.admin` 权限的玩家
+可用 `/kamitsubaki existence set <0–100>` 设置自己的存在值，操作人和新旧值会记入日志。
+
+通过 `getExistenceManager()` 获取 `player.api.ExistenceManager`。查询未加载的玩家返回空；
+设置和消耗异步执行，成功后返回修改前的值。消耗量必须为正整数，超过当前存在值会整笔拒绝。
+从正数降到 0 后，插件记录“存在值归零”，并在主线程触发携带玩家 UUID 的
+`ExistenceDepletedEvent`。重复设置为 0 不会再次触发，暂不执行惩罚。
