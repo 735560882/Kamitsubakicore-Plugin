@@ -74,6 +74,7 @@ KamitsubakiCore 是神椿市 Minecraft 服务器的自研核心插件，运行�
 - 按模块分包：`player`、`erosion`、`economy`、`fragment`、`skill`、`roguelike`、`event`、`bridge`、`announcement`、`city`、`admin`
 - 每个模块内部分为 `api`（供其他模块调用）、`service`（规则与结算）、`storage`（数据库读写）
 - 模块之间只通过 `api` 交互，不直接访问其他模块的 `storage`
+- 玩家数据的唯一入口是 `PlayerDataManager`。其他模块（组别、存在值、fG 经济等）只能通过它读写玩家数据，不得各自创建玩家数据缓存，也不得直接读写 `players` 表。
 - 资源文件放在 `src/main/resources`，数据库迁移脚本放在 `resources/db/migration/`，按版本号命名
 
 ## 测试
