@@ -6,8 +6,7 @@ api-version: '1.20'
 commands:
   kamitsubaki:
     description: 神椿市核心插件管理指令
-    usage: '/kamitsubaki db <status|migrate>'
-    permission: kamitsubaki.admin
+    usage: '/kamitsubaki player info | /kamitsubaki db <status|migrate>'
 
 permissions:
   kamitsubaki.admin:

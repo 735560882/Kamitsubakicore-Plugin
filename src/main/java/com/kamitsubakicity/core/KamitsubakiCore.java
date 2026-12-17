@@ -2,17 +2,25 @@ package com.kamitsubakicity.core;
 
 import com.kamitsubakicity.core.database.DatabaseManager;
 import com.kamitsubakicity.core.database.MigrationManager;
+import com.kamitsubakicity.core.player.api.PlayerDataManager;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.sql.SQLException;
 import java.util.Objects;
 import java.util.logging.Level;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public class KamitsubakiCore extends JavaPlugin {
+public class KamitsubakiCore extends JavaPlugin implements Listener {
   private DatabaseManager database;
   private MigrationManager migrations;
+  private PlayerDataManager players;
 
   @Override
   public void onEnable() {
@@ -31,9 +39,22 @@ public class KamitsubakiCore extends JavaPlugin {
     }
 
     getLogger().info("数据库已连接");
+    players = PlayerDataManager.create(database, getLogger());
+    getServer().getPluginManager().registerEvents(this, this);
+    getServer().getOnlinePlayers().forEach(this::loadPlayer);
     Objects.requireNonNull(getCommand("kamitsubaki"))
         .setExecutor(
             (sender, command, label, args) -> {
+              if (args.length == 2
+                  && args[0].equalsIgnoreCase("player")
+                  && args[1].equalsIgnoreCase("info")) {
+                showPlayerInfo(sender);
+                return true;
+              }
+              if (!sender.hasPermission("kamitsubaki.admin")) {
+                sender.sendMessage("你没有权限执行此命令");
+                return true;
+              }
               if (args.length != 2 || !args[0].equalsIgnoreCase("db")) {
                 return false;
               }
@@ -47,6 +68,68 @@ public class KamitsubakiCore extends JavaPlugin {
               }
               return false;
             });
+  }
+
+  public PlayerDataManager getPlayerDataManager() {
+    return players;
+  }
+
+  @EventHandler
+  public void onJoin(PlayerJoinEvent event) {
+    loadPlayer(event.getPlayer());
+  }
+
+  @EventHandler
+  public void onQuit(PlayerQuitEvent event) {
+    players.unloadPlayerData(event.getPlayer().getUniqueId());
+  }
+
+  private void loadPlayer(Player player) {
+    var uuid = player.getUniqueId();
+    players
+        .loadPlayerData(uuid)
+        .whenComplete(
+            (ignored, error) -> {
+              if (error != null) {
+                onMainThread(
+                    () -> {
+                      if (getServer().getPlayer(uuid) == player) {
+                        player.sendMessage("玩家数据加载失败，请重新进服或联系管理员");
+                      }
+                    });
+              }
+            });
+  }
+
+  private void onMainThread(Runnable task) {
+    try {
+      getServer().getScheduler().runTask(this, task);
+    } catch (IllegalPluginAccessException e) {
+      // 插件停用后不能再调度玩家提示，持久化结果已由后台任务记录。
+      if (isEnabled()) {
+        throw e;
+      }
+    }
+  }
+
+  private void showPlayerInfo(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage("请在游戏中查询自己的玩家数据");
+      return;
+    }
+    var data = players.getPlayerData(player.getUniqueId());
+    if (data.isEmpty()) {
+      sender.sendMessage("玩家数据尚未加载，请稍后再试");
+      return;
+    }
+    var snapshot = data.get();
+    sender.sendMessage(
+        "组别："
+            + snapshot.covenant()
+            + "，存在值："
+            + snapshot.existence()
+            + "，fG 余额："
+            + snapshot.fgBalance());
   }
 
   private void migrateDatabase(CommandSender sender) {
@@ -77,6 +160,9 @@ public class KamitsubakiCore extends JavaPlugin {
 
   @Override
   public void onDisable() {
+    if (players != null) {
+      players.close();
+    }
     if (database != null) {
       database.close();
     }
