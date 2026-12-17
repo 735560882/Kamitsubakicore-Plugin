@@ -2,6 +2,8 @@ package com.kamitsubakicity.core;
 
 import com.kamitsubakicity.core.database.DatabaseManager;
 import com.kamitsubakicity.core.database.MigrationManager;
+import com.kamitsubakicity.core.player.api.ExistenceDepletedEvent;
+import com.kamitsubakicity.core.player.api.ExistenceManager;
 import com.kamitsubakicity.core.player.api.PlayerDataManager;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,6 +23,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
   private DatabaseManager database;
   private MigrationManager migrations;
   private PlayerDataManager players;
+  private ExistenceManager existence;
 
   @Override
   public void onEnable() {
@@ -40,6 +43,15 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
 
     getLogger().info("数据库已连接");
     players = PlayerDataManager.create(database, getLogger());
+    var logger = getLogger();
+    existence =
+        ExistenceManager.create(
+            players,
+            uuid -> {
+              logger.info("存在值归零：" + uuid);
+              onMainThread(
+                  () -> getServer().getPluginManager().callEvent(new ExistenceDepletedEvent(uuid)));
+            });
     getServer().getPluginManager().registerEvents(this, this);
     getServer().getOnlinePlayers().forEach(this::loadPlayer);
     Objects.requireNonNull(getCommand("kamitsubaki"))
@@ -49,6 +61,10 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
                   && args[0].equalsIgnoreCase("player")
                   && args[1].equalsIgnoreCase("info")) {
                 showPlayerInfo(sender);
+                return true;
+              }
+              if (args.length > 0 && args[0].equalsIgnoreCase("existence")) {
+                handleExistence(sender, args);
                 return true;
               }
               if (!sender.hasPermission("kamitsubaki.admin")) {
@@ -72,6 +88,10 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
 
   public PlayerDataManager getPlayerDataManager() {
     return players;
+  }
+
+  public ExistenceManager getExistenceManager() {
+    return existence;
   }
 
   @EventHandler
@@ -110,6 +130,60 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
         throw e;
       }
     }
+  }
+
+  private void handleExistence(CommandSender sender, String[] args) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage("请在游戏中操作自己的存在值");
+      return;
+    }
+    var uuid = player.getUniqueId();
+    if (args.length == 2 && args[1].equalsIgnoreCase("get")) {
+      var value = existence.getExistence(uuid);
+      player.sendMessage(value.isPresent() ? "存在值：" + value.getAsInt() : "玩家数据尚未加载，请稍后再试");
+      return;
+    }
+    if (args.length != 3 || !args[1].equalsIgnoreCase("set")) {
+      player.sendMessage("用法：/kamitsubaki existence get | set <0–100>");
+      return;
+    }
+    if (!player.hasPermission("kamitsubaki.admin")) {
+      player.sendMessage("你没有权限执行此命令");
+      return;
+    }
+    int value;
+    try {
+      value = Integer.parseInt(args[2]);
+    } catch (NumberFormatException e) {
+      player.sendMessage("存在值必须是 0–100 之间的整数");
+      return;
+    }
+    if (!ExistenceManager.isValid(value)) {
+      player.sendMessage("存在值必须是 0–100 之间的整数");
+      return;
+    }
+    if (!players.isLoaded(uuid)) {
+      player.sendMessage("玩家数据尚未加载，请稍后再试");
+      return;
+    }
+    String actor = player.getName() + "/" + uuid;
+    var logger = getLogger();
+    existence
+        .setExistence(uuid, value)
+        .whenComplete(
+            (previous, failure) -> {
+              if (failure == null) {
+                logger.info("设置存在值 [" + actor + "]：" + previous + " → " + value);
+              } else {
+                logger.warning("设置存在值失败 [" + actor + "]：" + value);
+              }
+              onMainThread(
+                  () -> {
+                    if (getServer().getPlayer(uuid) == player) {
+                      player.sendMessage(failure == null ? "已设置存在值：" + value : "设置存在值失败，请稍后再试");
+                    }
+                  });
+            });
   }
 
   private void showPlayerInfo(CommandSender sender) {
