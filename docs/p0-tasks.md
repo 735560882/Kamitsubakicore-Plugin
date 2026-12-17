@@ -60,6 +60,7 @@ P0 包括四组：
 
 - **输入**：`PlayerDataManager`
 - **输出**：`/kamitsubaki covenant set <组别>` 指令（仅管理员可用），将玩家绑定到可、裏、羽、星、狐五组之一，写入 `players.covenant` 字段。未绑定时默认为 `unset`
+- **工程阶段临时命名**：在正式完工前，组别统一使用 A、B、C、D、E 作为临时命名，正式完工后替换为可、裏、羽、星、狐。
 - **验收**：绑定后 `/kamitsubaki player info` 显示组别；重复绑定会覆盖旧值，并记录日志
 - **依赖**：2.1
 
