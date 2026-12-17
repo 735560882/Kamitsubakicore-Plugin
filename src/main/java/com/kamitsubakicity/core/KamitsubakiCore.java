@@ -2,6 +2,7 @@ package com.kamitsubakicity.core;
 
 import com.kamitsubakicity.core.database.DatabaseManager;
 import com.kamitsubakicity.core.database.MigrationManager;
+import com.kamitsubakicity.core.player.api.Covenant;
 import com.kamitsubakicity.core.player.api.PlayerDataManager;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -53,6 +54,10 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
               }
               if (!sender.hasPermission("kamitsubaki.admin")) {
                 sender.sendMessage("你没有权限执行此命令");
+                return true;
+              }
+              if (args.length > 0 && args[0].equalsIgnoreCase("covenant")) {
+                bindCovenant(sender, args);
                 return true;
               }
               if (args.length != 2 || !args[0].equalsIgnoreCase("db")) {
@@ -130,6 +135,47 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
             + snapshot.existence()
             + "，fG 余额："
             + snapshot.fgBalance());
+  }
+
+  private void bindCovenant(CommandSender sender, String[] args) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage("请在游戏内为自己绑定盟约");
+      return;
+    }
+    if (args.length != 3 || !args[1].equalsIgnoreCase("set")) {
+      sender.sendMessage("用法：/kamitsubaki covenant set <A|B|C|D|E>");
+      return;
+    }
+    var group = Covenant.parse(args[2]);
+    if (group.isEmpty()) {
+      sender.sendMessage("无效组别，请选择 A、B、C、D 或 E");
+      return;
+    }
+    var uuid = player.getUniqueId();
+    if (!players.isLoaded(uuid)) {
+      sender.sendMessage("玩家数据尚未加载，请稍后再试");
+      return;
+    }
+
+    var covenant = group.orElseThrow();
+    String actor = player.getName() + "/" + uuid;
+    var logger = getLogger();
+    players
+        .updatePlayerData(uuid, covenant::bind)
+        .whenComplete(
+            (previous, failure) -> {
+              if (failure == null) {
+                logger.info("盟约绑定 [" + actor + "]：" + previous.covenant() + " → " + covenant);
+              } else {
+                logger.warning("盟约绑定失败 [" + actor + "]：" + covenant);
+              }
+              onMainThread(
+                  () -> {
+                    if (getServer().getPlayer(uuid) == player) {
+                      player.sendMessage(failure == null ? "已绑定盟约：" + covenant : "盟约绑定失败，请稍后再试");
+                    }
+                  });
+            });
   }
 
   private void migrateDatabase(CommandSender sender) {
