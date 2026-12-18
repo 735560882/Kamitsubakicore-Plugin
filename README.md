@@ -244,6 +244,7 @@ players、blocks、fg_transactions 和 event_log，不读写 AuthMe 认证数据
 
 数据加载完成后方可绑定。收到成功提示后，可用 `/kamitsubaki player info` 查看组别。
 重复执行会覆盖旧值；每次成功（包括重复绑定同一组）都会在服务器日志记录玩家名、UUID 和新旧组别。
+
 ### 存在值
 
 玩家可用 `/kamitsubaki existence get` 查看自己的存在值。拥有 `kamitsubaki.admin` 权限的玩家
