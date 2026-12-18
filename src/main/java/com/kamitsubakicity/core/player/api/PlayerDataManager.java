@@ -29,6 +29,13 @@ public interface PlayerDataManager extends AutoCloseable {
   /** 在数据库队列中对最新快照应用纯函数；写入成功才发布新值并返回更新前的数据。 */
   CompletableFuture<PlayerData> updatePlayerData(UUID uuid, UnaryOperator<PlayerData> change);
 
+  /** 更新函数可用此异常拒绝不符合业务规则的修改，由调用方处理，不作为数据库故障记录。 */
+  final class UpdateRejectedException extends IllegalArgumentException {
+    public UpdateRejectedException(String message) {
+      super(message);
+    }
+  }
+
   /** 仅在插件停用时由主线程调用；排空队列并保存剩余数据，禁止在队列回调中调用。 */
   @Override
   void close();

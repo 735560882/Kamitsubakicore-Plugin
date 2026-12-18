@@ -244,3 +244,13 @@ players、blocks、fg_transactions 和 event_log，不读写 AuthMe 认证数据
 
 数据加载完成后方可绑定。收到成功提示后，可用 `/kamitsubaki player info` 查看组别。
 重复执行会覆盖旧值；每次成功（包括重复绑定同一组）都会在服务器日志记录玩家名、UUID 和新旧组别。
+
+### 存在值
+
+玩家可用 `/kamitsubaki existence get` 查看自己的存在值。拥有 `kamitsubaki.admin` 权限的玩家
+可用 `/kamitsubaki existence set <0–100>` 设置自己的存在值，操作人和新旧值会记入日志。
+
+通过 `getExistenceManager()` 获取 `player.api.ExistenceManager`。查询未加载的玩家返回空；
+设置和消耗异步执行，成功后返回修改前的值。消耗量必须为正整数，超过当前存在值会整笔拒绝。
+从正数降到 0 后，插件记录“存在值归零”，并在主线程触发携带玩家 UUID 的
+`ExistenceDepletedEvent`。重复设置为 0 不会再次触发，暂不执行惩罚。

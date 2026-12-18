@@ -153,6 +153,8 @@ public final class SqlitePlayerDataManager implements PlayerDataManager {
             () -> {
               try {
                 return operation.call();
+              } catch (UpdateRejectedException e) {
+                throw new CompletionException(e);
               } catch (Exception e) {
                 logger.log(Level.SEVERE, action + "玩家数据失败：" + uuid, e);
                 throw new CompletionException(e);
