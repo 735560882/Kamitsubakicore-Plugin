@@ -2,11 +2,12 @@ name: KamitsubakiCore
 version: '${version}'
 main: com.kamitsubakicity.core.KamitsubakiCore
 api-version: '1.20'
+softdepend: [WorldEdit, WorldGuard]
 
 commands:
   kamitsubaki:
     description: 神椿市核心插件管理指令
-    usage: '/kamitsubaki player info | /kamitsubaki covenant set <A|B|C|D|E> | /kamitsubaki existence get | /kamitsubaki existence set <0–100> | /kamitsubaki db <status|migrate>'
+    usage: '/kamitsubaki <player|covenant|existence|block|db> ...'
 
 permissions:
   kamitsubaki.admin:

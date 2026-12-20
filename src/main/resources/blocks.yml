@@ -1,0 +1,7 @@
+# 街区 ID 是数据库主键。请将 world 和 region 改为服务器已配置的世界名和 WorldGuard 区域名。
+blocks:
+  zero:
+    display-name: 零番街
+    world: world
+    region: zero
+    base-rate: 1.0
