@@ -12,6 +12,12 @@ java {
 }
 
 repositories {
+    maven("https://maven.enginehub.org/repo/") {
+        content {
+            includeGroup("com.sk89q.worldguard")
+            includeGroup("com.sk89q.worldedit")
+        }
+    }
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/") {
         content {
@@ -25,6 +31,10 @@ val sqliteJdbc = "org.xerial:sqlite-jdbc:3.42.0.0"
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.20.1-R0.1-SNAPSHOT")
+    // 仅编译区域查询所需的 API，运行时由服务器上的插件提供。
+    compileOnly("com.sk89q.worldguard:worldguard-core:7.0.9") { isTransitive = false }
+    compileOnly("com.sk89q.worldedit:worldedit-core:7.2.15") { isTransitive = false }
+    compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.2.15") { isTransitive = false }
     implementation("com.zaxxer:HikariCP:5.1.0")
     // 与 Paper 1.20.1 自带的 SQLite 驱动版本一致。
     compileOnly(sqliteJdbc)

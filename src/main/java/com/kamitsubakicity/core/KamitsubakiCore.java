@@ -2,6 +2,8 @@ package com.kamitsubakicity.core;
 
 import com.kamitsubakicity.core.database.DatabaseManager;
 import com.kamitsubakicity.core.database.MigrationManager;
+import com.kamitsubakicity.core.erosion.api.BlockRegistry;
+import com.kamitsubakicity.core.erosion.command.BlockCommand;
 import com.kamitsubakicity.core.player.api.Covenant;
 import com.kamitsubakicity.core.player.api.ExistenceDepletedEvent;
 import com.kamitsubakicity.core.player.api.ExistenceManager;
@@ -9,7 +11,10 @@ import com.kamitsubakicity.core.player.api.PlayerDataManager;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.sql.SQLException;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -25,6 +30,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
   private MigrationManager migrations;
   private PlayerDataManager players;
   private ExistenceManager existence;
+  private BlockRegistry blockRegistry;
 
   @Override
   public void onEnable() {
@@ -36,8 +42,9 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
       migrations = new MigrationManager(database);
       var migration = migrations.migrate();
       getLogger().info("数据库迁移版本：" + migration.currentVersion());
+      blockRegistry = BlockRegistry.load(this, database);
     } catch (IOException | SQLException | RuntimeException e) {
-      getLogger().log(Level.SEVERE, "数据库初始化失败", e);
+      getLogger().log(Level.SEVERE, "数据库或街区初始化失败", e);
       getServer().getPluginManager().disablePlugin(this);
       return;
     }
@@ -55,40 +62,43 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
             });
     getServer().getPluginManager().registerEvents(this, this);
     getServer().getOnlinePlayers().forEach(this::loadPlayer);
+    registerCommands();
+  }
+
+  private void registerCommands() {
+    Map<String, BiConsumer<CommandSender, String[]>> commands =
+        Map.of(
+            "player", this::showPlayerInfo,
+            "existence", this::handleExistence,
+            "block", new BlockCommand(blockRegistry)::execute,
+            "covenant", adminOnly(this::bindCovenant),
+            "db", adminOnly(this::handleDatabase));
     Objects.requireNonNull(getCommand("kamitsubaki"))
         .setExecutor(
             (sender, command, label, args) -> {
-              if (args.length == 2
-                  && args[0].equalsIgnoreCase("player")
-                  && args[1].equalsIgnoreCase("info")) {
-                showPlayerInfo(sender);
-                return true;
-              }
-              if (args.length > 0 && args[0].equalsIgnoreCase("existence")) {
-                handleExistence(sender, args);
-                return true;
-              }
-              if (!sender.hasPermission("kamitsubaki.admin")) {
-                sender.sendMessage("你没有权限执行此命令");
-                return true;
-              }
-              if (args.length > 0 && args[0].equalsIgnoreCase("covenant")) {
-                bindCovenant(sender, args);
-                return true;
-              }
-              if (args.length != 2 || !args[0].equalsIgnoreCase("db")) {
+              var handler =
+                  args.length == 0 ? null : commands.get(args[0].toLowerCase(Locale.ROOT));
+              if (handler == null) {
                 return false;
               }
-              if (args[1].equalsIgnoreCase("status")) {
-                showDatabaseStatus(sender);
-                return true;
-              }
-              if (args[1].equalsIgnoreCase("migrate")) {
-                migrateDatabase(sender);
-                return true;
-              }
-              return false;
+              handler.accept(sender, args);
+              return true;
             });
+  }
+
+  private static BiConsumer<CommandSender, String[]> adminOnly(
+      BiConsumer<CommandSender, String[]> handler) {
+    return (sender, args) -> {
+      if (sender.hasPermission("kamitsubaki.admin")) {
+        handler.accept(sender, args);
+      } else {
+        sender.sendMessage("你没有权限执行此命令");
+      }
+    };
+  }
+
+  public BlockRegistry getBlockRegistry() {
+    return blockRegistry;
   }
 
   public PlayerDataManager getPlayerDataManager() {
@@ -191,7 +201,11 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
             });
   }
 
-  private void showPlayerInfo(CommandSender sender) {
+  private void showPlayerInfo(CommandSender sender, String[] args) {
+    if (args.length != 2 || !args[1].equalsIgnoreCase("info")) {
+      sender.sendMessage("用法：/kamitsubaki player info");
+      return;
+    }
     if (!(sender instanceof Player player)) {
       sender.sendMessage("请在游戏中查询自己的玩家数据");
       return;
@@ -250,6 +264,16 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
                     }
                   });
             });
+  }
+
+  private void handleDatabase(CommandSender sender, String[] args) {
+    if (args.length == 2 && args[1].equalsIgnoreCase("status")) {
+      showDatabaseStatus(sender);
+    } else if (args.length == 2 && args[1].equalsIgnoreCase("migrate")) {
+      migrateDatabase(sender);
+    } else {
+      sender.sendMessage("用法：/kamitsubaki db <status|migrate>");
+    }
   }
 
   private void migrateDatabase(CommandSender sender) {

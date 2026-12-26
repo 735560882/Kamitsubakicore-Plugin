@@ -226,6 +226,24 @@ players、blocks、fg_transactions 和 event_log，不读写 AuthMe 认证数据
 在控制台运行 kamitsubaki db status 查看连接状态和表数，运行 kamitsubaki db migrate
 手动应用尚未执行的迁移；重复运行不会再次应用。这两个数据库指令都要求 `kamitsubaki.admin` 权限。
 
+### 街区配置与查询
+
+启动时，插件在数据目录中生成 `blocks.yml`，已有文件会保留。使用街区功能时，请安装与
+Paper 1.20.1 兼容的 WorldEdit 和 WorldGuard，先在 WorldGuard 中划定区域。
+默认示例将零番街（`zero`）关联到 `world` 世界的 `zero` 区域。按实际环境修改后重启服务器。
+
+| 配置 | 含义 |
+| --- | --- |
+| `blocks.<id>` | 街区的唯一 ID，对应数据库主键。更换 ID 会创建新街区。 |
+| `display-name` | 列表中的显示名 |
+| `world` | 启动时已加载的世界名 |
+| `region` | 该世界内已有的 WorldGuard 区域 ID |
+| `base-rate` | 基础侵蚀速率，填写非负有限数。当前只读取，不定时增长。 |
+
+玩家和控制台可使用 `/kamitsubaki block list` 查看通过校验的街区和当前侵蚀度。
+新街区的侵蚀度和复兴基金从 0 开始，已有街区从 SQLite 恢复。配置无效、世界或区域缺失时，
+插件记录警告并跳过对应街区，保留已有数据。WorldGuard 未启用时街区列表为空，其他功能仍可用。
+
 ### 玩家数据
 
 玩家在游戏中使用 `/kamitsubaki player info` 查看自己的组别、存在值和 fG 余额，无需管理员权限。
