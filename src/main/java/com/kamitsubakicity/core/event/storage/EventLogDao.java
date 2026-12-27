@@ -2,6 +2,7 @@ package com.kamitsubakicity.core.event.storage;
 
 import com.kamitsubakicity.core.database.DatabaseManager;
 import com.kamitsubakicity.core.event.api.Entry;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Optional;
@@ -15,13 +16,18 @@ public final class EventLogDao {
 
   /** 返回 SQLite 为本条日志分配的主键。 */
   public long insert(Entry entry) throws SQLException {
+    try (var connection = database.getConnection()) {
+      return insert(connection, entry);
+    }
+  }
+
+  public static long insert(Connection connection, Entry entry) throws SQLException {
     String sql =
         """
         INSERT INTO event_log (block_id, type, result, created_at)
         VALUES (?, ?, ?, ?) RETURNING id
         """;
-    try (var connection = database.getConnection();
-        var statement = connection.prepareStatement(sql)) {
+    try (var statement = connection.prepareStatement(sql)) {
       bind(statement, entry);
       try (var rows = statement.executeQuery()) {
         if (!rows.next()) {
