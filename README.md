@@ -295,3 +295,20 @@ Paper 1.20.1 兼容的 WorldEdit 和 WorldGuard，先在 WorldGuard 中划定区
 设置和消耗异步执行，成功后返回修改前的值。消耗量必须为正整数，超过当前存在值会整笔拒绝。
 从正数降到 0 后，插件记录“存在值归零”，并在主线程触发携带玩家 UUID 的
 `ExistenceDepletedEvent`。重复设置为 0 不会再次触发，暂不执行惩罚。
+
+### 降低街区侵蚀度
+
+拥有 `kamitsubaki.admin` 权限的玩家和控制台可执行
+`/kamitsubaki block reduce <街区ID> <数值>`。例如 `/kamitsubaki block reduce zero 2.5`
+将零番街的侵蚀度降低 2.5，最低为 0。仅接受已加载的街区和有限正数。操作人、请求降幅和
+处理结果会记录在服务器日志中。使用 `/kamitsubaki block list` 查看提交后的数值。
+
+其他模块通过 Bukkit 的 `ServicesManager.load(ErosionManager.class)` 获取
+`erosion.api.ErosionManager`，与定时增长共用同一写入队列和快照。降低侵蚀度保留最近一次增长时间。
+调用方先验证结算资格，再调用 `reduceErosion(blockId, amount, reason)`，
+传入非空原因。返回的 `CompletableFuture` 提供原值、操作后的街区数据和实际降幅。
+回调涉及 Bukkit 时须切回主线程。
+
+后台按提交顺序读取数据库最新值，实际发生下降时在同一笔 SQLite 事务中更新街区并写入
+`event_log`。事件类型为 `erosion_reduced`，结果包含新旧值和原因。失败时一并回滚，
+提交成功后才发布新快照。侵蚀度未变化时保留原时间戳，不新增下降事件。
