@@ -3,6 +3,7 @@ package com.kamitsubakicity.core;
 import com.kamitsubakicity.core.database.DatabaseManager;
 import com.kamitsubakicity.core.database.MigrationManager;
 import com.kamitsubakicity.core.erosion.api.BlockRegistry;
+import com.kamitsubakicity.core.erosion.api.ErosionManager;
 import com.kamitsubakicity.core.erosion.command.BlockCommand;
 import com.kamitsubakicity.core.erosion.service.ErosionTicker;
 import com.kamitsubakicity.core.player.api.Covenant;
@@ -55,6 +56,9 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
     getServer()
         .getServicesManager()
         .register(BlockRegistry.Provider.class, erosion, this, ServicePriority.Normal);
+    getServer()
+        .getServicesManager()
+        .register(ErosionManager.class, erosion.manager(), this, ServicePriority.Normal);
     players = PlayerDataManager.create(database, getLogger());
     var logger = getLogger();
     existence =
@@ -75,7 +79,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
         Map.of(
             "player", this::showPlayerInfo,
             "existence", this::handleExistence,
-            "block", new BlockCommand(erosion)::execute,
+            "block", new BlockCommand(erosion.manager(), this::onMainThread, getLogger())::execute,
             "covenant", adminOnly(this::bindCovenant),
             "db", adminOnly(this::handleDatabase));
     Objects.requireNonNull(getCommand("kamitsubaki"))
