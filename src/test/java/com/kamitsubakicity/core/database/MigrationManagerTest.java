@@ -14,8 +14,8 @@ class MigrationManagerTest {
   void createsTheFourBusinessTablesAndRecordsAllVersions() throws SQLException {
     try (var database = new DatabaseManager("jdbc:sqlite::memory:")) {
       database.open();
-      assertEquals(new MigrationManager.Result(0, 4), new MigrationManager(database).migrate());
-      assertEquals(List.of(1, 2, 3, 4), versions(database));
+      assertEquals(new MigrationManager.Result(0, 5), new MigrationManager(database).migrate());
+      assertEquals(List.of(1, 2, 3, 4, 5), versions(database));
       try (var connection = database.getConnection();
           var statement = connection.createStatement();
           var tables =
@@ -41,8 +41,8 @@ class MigrationManagerTest {
           var statement = connection.createStatement()) {
         statement.executeUpdate("INSERT INTO players (uuid, existence) VALUES ('player', 75)");
       }
-      assertEquals(new MigrationManager.Result(4, 4), manager.migrate());
-      assertEquals(List.of(1, 2, 3, 4), versions(database));
+      assertEquals(new MigrationManager.Result(5, 5), manager.migrate());
+      assertEquals(List.of(1, 2, 3, 4, 5), versions(database));
       try (var connection = database.getConnection();
           var statement = connection.createStatement();
           var rows =
@@ -71,6 +71,28 @@ class MigrationManagerTest {
                   database, List.of(scripts.get(3), scripts.get(1), scripts.get(0), scripts.get(2)))
               .migrate());
       assertEquals(List.of(1, 2, 3, 4), versions(database));
+    }
+  }
+
+  @Test
+  void upgradingExistingBlocksDoesNotInventGrowthHistory() throws SQLException {
+    try (var database = new DatabaseManager("jdbc:sqlite::memory:")) {
+      database.open();
+      new MigrationManager(database, MigrationManager.MIGRATIONS.subList(0, 4)).migrate();
+      try (var connection = database.getConnection();
+          var statement = connection.createStatement()) {
+        statement.executeUpdate("INSERT INTO blocks VALUES ('zero', 42.5, 5000000000, 123)");
+      }
+      assertEquals(new MigrationManager.Result(4, 5), new MigrationManager(database).migrate());
+      try (var connection = database.getConnection();
+          var statement = connection.createStatement();
+          var rows = statement.executeQuery("SELECT * FROM blocks WHERE block_id = 'zero'")) {
+        assertTrue(rows.next());
+        assertEquals(42.5, rows.getDouble("erosion"));
+        assertEquals(5_000_000_000L, rows.getLong("revival_fund"));
+        assertEquals(123, rows.getLong("updated_at"));
+        assertEquals(0, rows.getLong("last_growth_at"));
+      }
     }
   }
 

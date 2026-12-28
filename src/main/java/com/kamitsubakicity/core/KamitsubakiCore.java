@@ -4,6 +4,7 @@ import com.kamitsubakicity.core.database.DatabaseManager;
 import com.kamitsubakicity.core.database.MigrationManager;
 import com.kamitsubakicity.core.erosion.api.BlockRegistry;
 import com.kamitsubakicity.core.erosion.command.BlockCommand;
+import com.kamitsubakicity.core.erosion.service.ErosionTicker;
 import com.kamitsubakicity.core.player.api.Covenant;
 import com.kamitsubakicity.core.player.api.ExistenceDepletedEvent;
 import com.kamitsubakicity.core.player.api.ExistenceManager;
@@ -23,6 +24,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.IllegalPluginAccessException;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class KamitsubakiCore extends JavaPlugin implements Listener {
@@ -30,7 +32,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
   private MigrationManager migrations;
   private PlayerDataManager players;
   private ExistenceManager existence;
-  private BlockRegistry blockRegistry;
+  private ErosionTicker erosion;
 
   @Override
   public void onEnable() {
@@ -42,7 +44,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
       migrations = new MigrationManager(database);
       var migration = migrations.migrate();
       getLogger().info("数据库迁移版本：" + migration.currentVersion());
-      blockRegistry = BlockRegistry.load(this, database);
+      erosion = new ErosionTicker(this, database, BlockRegistry.load(this, database));
     } catch (IOException | SQLException | RuntimeException e) {
       getLogger().log(Level.SEVERE, "数据库或街区初始化失败", e);
       getServer().getPluginManager().disablePlugin(this);
@@ -50,6 +52,9 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
     }
 
     getLogger().info("数据库已连接");
+    getServer()
+        .getServicesManager()
+        .register(BlockRegistry.Provider.class, erosion, this, ServicePriority.Normal);
     players = PlayerDataManager.create(database, getLogger());
     var logger = getLogger();
     existence =
@@ -70,7 +75,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
         Map.of(
             "player", this::showPlayerInfo,
             "existence", this::handleExistence,
-            "block", new BlockCommand(blockRegistry)::execute,
+            "block", new BlockCommand(erosion)::execute,
             "covenant", adminOnly(this::bindCovenant),
             "db", adminOnly(this::handleDatabase));
     Objects.requireNonNull(getCommand("kamitsubaki"))
@@ -95,10 +100,6 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
         sender.sendMessage("你没有权限执行此命令");
       }
     };
-  }
-
-  public BlockRegistry getBlockRegistry() {
-    return blockRegistry;
   }
 
   public PlayerDataManager getPlayerDataManager() {
@@ -304,6 +305,9 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
 
   @Override
   public void onDisable() {
+    if (erosion != null) {
+      erosion.close();
+    }
     if (players != null) {
       players.close();
     }

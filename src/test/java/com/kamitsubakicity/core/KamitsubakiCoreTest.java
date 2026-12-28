@@ -27,7 +27,7 @@ class KamitsubakiCoreTest {
 
     var migration = server.executeConsole("kamitsubaki", "db", "migrate");
     migration.assertSucceeded();
-    migration.assertResponse("数据库已是最新版本：4");
+    migration.assertResponse("数据库已是最新版本：5");
   }
 
   @Test

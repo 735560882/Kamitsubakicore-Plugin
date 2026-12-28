@@ -221,7 +221,7 @@ Paper 负责让服务器运行，KamitsubakiCore 负责让神椿市按照自己�
 首次启动时，连接池只初始化迁移版本表 schema_version。随后 MigrationManager 按版本创建
 players、blocks、fg_transactions 和 event_log，不读写 AuthMe 认证数据。各版本执行成功后
 记录在 schema_version；同一批迁移有失败时整体回滚。新版本脚本放入 db/migration/，每个
-文件一条建表 DDL，并在 MigrationManager 中注册。时间字段使用 Unix 毫秒时间戳。
+文件一条 DDL，并在 MigrationManager 中注册。时间字段使用 Unix 毫秒时间戳。
 
 在控制台运行 kamitsubaki db status 查看连接状态和表数，运行 kamitsubaki db migrate
 手动应用尚未执行的迁移；重复运行不会再次应用。这两个数据库指令都要求 `kamitsubaki.admin` 权限。
@@ -238,11 +238,34 @@ Paper 1.20.1 兼容的 WorldEdit 和 WorldGuard，先在 WorldGuard 中划定区
 | `display-name` | 列表中的显示名 |
 | `world` | 启动时已加载的世界名 |
 | `region` | 该世界内已有的 WorldGuard 区域 ID |
-| `base-rate` | 基础侵蚀速率，填写非负有限数。当前只读取，不定时增长。 |
+| `base-rate` | 每轮的基础侵蚀增量，填写非负有限数。填 0 时该街区暂停增长。 |
 
 玩家和控制台可使用 `/kamitsubaki block list` 查看通过校验的街区和当前侵蚀度。
 新街区的侵蚀度和复兴基金从 0 开始，已有街区从 SQLite 恢复。配置无效、世界或区域缺失时，
 插件记录警告并跳过对应街区，保留已有数据。WorldGuard 未启用时街区列表为空，其他功能仍可用。
+
+仅在启动阶段同步校验区域、读取或初始化街区记录，保证开放查询和启动定时任务前已有完整快照。
+其他模块通过 Bukkit 的 `ServicesManager.load(BlockRegistry.Provider.class)` 获取
+`erosion.api` 的只读服务，每次查询调用 `snapshot()`。此接口取代插件主类的 `getBlockRegistry()`。
+
+### 侵蚀度定时增长
+
+每轮为通过校验的街区增加 `base-rate × 在线人数系数`。首次启动生成 `config.yml`，修改后重启生效。
+
+| 配置 | 默认值 | 含义 |
+| --- | --- | --- |
+| `erosion.interval-minutes` | `5` | 正整数，每分钟按 1200 个服务器 tick 计算。启动满一个间隔后首次增长。 |
+| `erosion.online-factors` | `{'0': 0.5, '1': 1.0, '6': 1.5}` | 键是在线人数下限，须保留 0 人档。系数为非负有限数，采用不超过当前人数的最高档。 |
+
+例如零番街的 `base-rate` 为 1.0 时，无人在线每轮增加 0.5，1–5 人增加 1.0，
+6 人及以上增加 1.5。可增加 `'11'` 等档位。配置无效时记录警告并停用增长，仍可查询街区。
+
+玩家和控制台使用 `/kamitsubaki block info zero` 查询零番街的侵蚀度和最近一次增长时间
+（服务器时区）。升级到数据库版本 5 后，`blocks.last_growth_at` 初始为 0，显示“暂无记录”。
+迁移保留原有街区数据。增量为 0 时不会刷新增长时间。
+
+主线程采集在线人数，后台按顺序将每轮增长作为一个 SQLite 事务写入。提交成功后整批更新
+查询快照，失败则回滚并记录错误。停服前完成已排队的写入，重启后从数据库恢复，停服期间不补算。
 
 ### 玩家数据
 

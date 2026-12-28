@@ -1,0 +1,1 @@
+ALTER TABLE blocks ADD COLUMN last_growth_at INTEGER NOT NULL DEFAULT 0;

@@ -9,8 +9,13 @@ import java.util.function.Consumer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** 启动时校验通过的街区，按 blocks.yml 中的顺序提供只读快照。 */
+/** 按 blocks.yml 顺序排列的只读快照。 */
 public record BlockRegistry(List<Block> blocks) {
+  /** 通过 Bukkit 服务管理器获取此接口，每次查询时读取最新已提交的快照。 */
+  public interface Provider {
+    BlockRegistry snapshot();
+  }
+
   public BlockRegistry {
     blocks = List.copyOf(blocks);
   }
@@ -19,6 +24,10 @@ public record BlockRegistry(List<Block> blocks) {
       String displayName, String world, String region, double baseRate, BlockData data) {
     public String id() {
       return data.blockId();
+    }
+
+    public Block withData(BlockData updated) {
+      return new Block(displayName, world, region, baseRate, updated);
     }
   }
 
