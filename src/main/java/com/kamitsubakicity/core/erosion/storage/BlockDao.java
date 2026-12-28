@@ -2,6 +2,7 @@ package com.kamitsubakicity.core.erosion.storage;
 
 import com.kamitsubakicity.core.database.DatabaseManager;
 import com.kamitsubakicity.core.erosion.api.BlockData;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.HashMap;
@@ -13,6 +14,21 @@ public final class BlockDao {
 
   public BlockDao(DatabaseManager database) {
     this.database = database;
+  }
+
+  /** 只改侵蚀度和更新时间，避免覆盖其他业务字段。由调用方提交事务。 */
+  public static void setErosion(Connection connection, String id, double erosion, long now)
+      throws SQLException {
+    try (var statement =
+        connection.prepareStatement(
+            "UPDATE blocks SET erosion = ?, updated_at = ? WHERE block_id = ?")) {
+      statement.setDouble(1, erosion);
+      statement.setLong(2, now);
+      statement.setString(3, id);
+      if (statement.executeUpdate() != 1) {
+        throw new SQLException("街区记录不存在：" + id);
+      }
+    }
   }
 
   public void insert(BlockData block) throws SQLException {
@@ -47,10 +63,16 @@ public final class BlockDao {
   }
 
   public Optional<BlockData> query(String blockId) throws SQLException {
+    try (var connection = database.getConnection()) {
+      return query(connection, blockId);
+    }
+  }
+
+  public static Optional<BlockData> query(Connection connection, String blockId)
+      throws SQLException {
     String sql =
         "SELECT erosion, revival_fund, updated_at, last_growth_at FROM blocks WHERE block_id = ?";
-    try (var connection = database.getConnection();
-        var statement = connection.prepareStatement(sql)) {
+    try (var statement = connection.prepareStatement(sql)) {
       statement.setString(1, blockId);
       try (var rows = statement.executeQuery()) {
         if (!rows.next()) {

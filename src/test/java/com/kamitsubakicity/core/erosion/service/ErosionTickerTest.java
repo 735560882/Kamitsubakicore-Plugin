@@ -66,7 +66,7 @@ class ErosionTickerTest {
     // 模拟缓存建立后发生的其他写入，定时增长不得覆盖它们。
     dao.update(new BlockData("zero", 10, 5_000_000_000L, 456));
     var ticker = new ErosionTicker(plugin, database, initial);
-    var command = new BlockCommand(ticker);
+    var command = new BlockCommand(ticker.manager(), Runnable::run, server.getLogger());
     long start = System.currentTimeMillis();
     try (ticker;
         var busy = database.getConnection()) {
@@ -138,6 +138,33 @@ class ErosionTickerTest {
     assertSame(initial, ticker.snapshot());
     assertEquals(initial.blocks().getFirst().data(), dao.query("zero").orElseThrow());
     assertTrue(dao.query("east").isEmpty());
+  }
+
+  @Test
+  void reductionsAndGrowthShareOneQueueAndKeepLastGrowthTime() throws Exception {
+    var ticker = new ErosionTicker(plugin, database, load());
+    try (ticker) {
+      server.getScheduler().performTicks(6000);
+      var reduction =
+          ticker
+              .manager()
+              .reduceErosion("zero", 0.25, "净化")
+              .get(5, java.util.concurrent.TimeUnit.SECONDS);
+      assertEquals(1, reduction.before());
+      assertEquals(0.75, reduction.after().erosion());
+      assertTrue(reduction.after().lastGrowthAt() > 0);
+      assertEquals(reduction.after(), ticker.snapshot().blocks().getFirst().data());
+      server.getScheduler().performTicks(6000);
+      var next =
+          ticker
+              .manager()
+              .reduceErosion("zero", 0.5, "副本")
+              .get(5, java.util.concurrent.TimeUnit.SECONDS);
+      assertEquals(1.75, next.before());
+      assertEquals(1.25, next.after().erosion());
+      assertEquals(next.after(), dao.query("zero").orElseThrow());
+      assertEquals(ticker.snapshot(), load());
+    }
   }
 
   @Test
