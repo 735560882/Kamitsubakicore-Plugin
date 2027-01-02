@@ -219,7 +219,7 @@ Paper 负责让服务器运行，KamitsubakiCore 负责让神椿市按照自己�
 `build/libs/KamitsubakiCore-0.1.0-SNAPSHOT.jar` 放入 Paper 1.20.1 的 `plugins/` 目录。
 
 首次启动时，连接池只初始化迁移版本表 schema_version。随后 MigrationManager 按版本创建
-players、blocks、fg_transactions 和 event_log，不读写 AuthMe 认证数据。各版本执行成功后
+players、blocks、fg_transactions、event_log 和 erosion_thresholds，不读写 AuthMe 认证数据。各版本执行成功后
 记录在 schema_version；同一批迁移有失败时整体回滚。新版本脚本放入 db/migration/，每个
 文件一条 DDL，并在 MigrationManager 中注册。时间字段使用 Unix 毫秒时间戳。
 
@@ -266,6 +266,25 @@ Paper 1.20.1 兼容的 WorldEdit 和 WorldGuard，先在 WorldGuard 中划定区
 
 主线程采集在线人数，后台按顺序将每轮增长作为一个 SQLite 事务写入。提交成功后整批更新
 查询快照，失败则回滚并记录错误。停服前完成已排队的写入，重启后从数据库恢复，停服期间不补算。
+
+### 侵蚀度阈值事件
+
+玩家和控制台可以用 `/kamitsubaki event status` 查看待触发和降级检查中的街区、最低在线人数、
+排期时间、首次检查时间和截止时间。时间按服务器时区显示。
+
+| config.yml 配置 | 默认值 | 含义 |
+| --- | --- | --- |
+| `emergency.min-online-players` | `3` | 触发事件所需的最低在线人数。填写正整数，缺失或无效时使用 3，重启生效。 |
+
+插件每 20 个服务器 tick 采样一次在线人数，在后台读取已加载街区的数据库值。
+某街区首次达到或超过 80 时，记录待触发时间，并随机选定 10–30 分钟后的首次检查时间。
+届时人数足够就触发，否则进入降级检查，之后每轮复查人数。自进入待触发起满 24 小时仍未触发则取消，
+停服时间计入等待。已排期的事件保留原排期。触发或取消后，必须先检测到侵蚀度低于 80，才会再次排期。
+
+数据库版本 6 新增 `erosion_thresholds`。每次阶段变化和对应的 `event_log` 记录在同一事务中提交。
+重启后恢复原排期，未加载的街区不触发。触发决定提交后，插件在主线程发送
+`event.api.EmergencyEventTriggeredEvent`，暂未实现副本。若停服时还没确认送达，重启后会补发。
+监听方可按 `getBlockId()` 和 `getPendingAt()`（Unix 毫秒）识别同一轮事件，避免重复结算。
 
 ### 玩家数据
 

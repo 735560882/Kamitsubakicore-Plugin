@@ -11,11 +11,11 @@ import org.junit.jupiter.api.Test;
 
 class MigrationManagerTest {
   @Test
-  void createsTheFourBusinessTablesAndRecordsAllVersions() throws SQLException {
+  void createsBusinessTablesAndRecordsAllVersions() throws SQLException {
     try (var database = new DatabaseManager("jdbc:sqlite::memory:")) {
       database.open();
-      assertEquals(new MigrationManager.Result(0, 5), new MigrationManager(database).migrate());
-      assertEquals(List.of(1, 2, 3, 4, 5), versions(database));
+      assertEquals(new MigrationManager.Result(0, 6), new MigrationManager(database).migrate());
+      assertEquals(List.of(1, 2, 3, 4, 5, 6), versions(database));
       try (var connection = database.getConnection();
           var statement = connection.createStatement();
           var tables =
@@ -26,7 +26,14 @@ class MigrationManagerTest {
           names.add(tables.getString(1));
         }
         assertEquals(
-            List.of("blocks", "event_log", "fg_transactions", "players", "schema_version"), names);
+            List.of(
+                "blocks",
+                "erosion_thresholds",
+                "event_log",
+                "fg_transactions",
+                "players",
+                "schema_version"),
+            names);
       }
     }
   }
@@ -41,8 +48,8 @@ class MigrationManagerTest {
           var statement = connection.createStatement()) {
         statement.executeUpdate("INSERT INTO players (uuid, existence) VALUES ('player', 75)");
       }
-      assertEquals(new MigrationManager.Result(5, 5), manager.migrate());
-      assertEquals(List.of(1, 2, 3, 4, 5), versions(database));
+      assertEquals(new MigrationManager.Result(6, 6), manager.migrate());
+      assertEquals(List.of(1, 2, 3, 4, 5, 6), versions(database));
       try (var connection = database.getConnection();
           var statement = connection.createStatement();
           var rows =
@@ -83,7 +90,7 @@ class MigrationManagerTest {
           var statement = connection.createStatement()) {
         statement.executeUpdate("INSERT INTO blocks VALUES ('zero', 42.5, 5000000000, 123)");
       }
-      assertEquals(new MigrationManager.Result(4, 5), new MigrationManager(database).migrate());
+      assertEquals(new MigrationManager.Result(4, 6), new MigrationManager(database).migrate());
       try (var connection = database.getConnection();
           var statement = connection.createStatement();
           var rows = statement.executeQuery("SELECT * FROM blocks WHERE block_id = 'zero'")) {
@@ -92,6 +99,32 @@ class MigrationManagerTest {
         assertEquals(5_000_000_000L, rows.getLong("revival_fund"));
         assertEquals(123, rows.getLong("updated_at"));
         assertEquals(0, rows.getLong("last_growth_at"));
+      }
+    }
+  }
+
+  @Test
+  void upgradingVersionFivePreservesGrowthAndDoesNotInventPendingEvents() throws SQLException {
+    try (var database = new DatabaseManager("jdbc:sqlite::memory:")) {
+      database.open();
+      new MigrationManager(database, MigrationManager.MIGRATIONS.subList(0, 5)).migrate();
+      try (var connection = database.getConnection();
+          var sql = connection.createStatement()) {
+        sql.executeUpdate("INSERT INTO blocks VALUES ('zero', 80, 5000000000, 123, 100)");
+        sql.executeUpdate("INSERT INTO event_log VALUES (1, 'zero', 'existing', 'ok', 123)");
+      }
+      assertEquals(new MigrationManager.Result(5, 6), new MigrationManager(database).migrate());
+      try (var connection = database.getConnection();
+          var sql = connection.createStatement();
+          var row =
+              sql.executeQuery(
+                  "SELECT last_growth_at, revival_fund, (SELECT COUNT(*) FROM erosion_thresholds), "
+                      + "(SELECT result FROM event_log WHERE id=1) FROM blocks WHERE block_id='zero'")) {
+        assertTrue(row.next());
+        assertEquals(100, row.getLong(1));
+        assertEquals(5_000_000_000L, row.getLong(2));
+        assertEquals(0, row.getInt(3));
+        assertEquals("ok", row.getString(4));
       }
     }
   }

@@ -15,7 +15,8 @@ public final class MigrationManager {
           new Migration(2, "V002__blocks.sql"),
           new Migration(3, "V003__fg_transactions.sql"),
           new Migration(4, "V004__event_log.sql"),
-          new Migration(5, "V005__block_growth.sql"));
+          new Migration(5, "V005__block_growth.sql"),
+          new Migration(6, "V006__erosion_thresholds.sql"));
 
   private final DatabaseManager database;
   private final List<Migration> migrations;

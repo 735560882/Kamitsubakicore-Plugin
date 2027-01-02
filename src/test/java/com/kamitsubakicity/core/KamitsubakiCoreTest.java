@@ -23,11 +23,11 @@ class KamitsubakiCoreTest {
 
     var result = server.executeConsole("kamitsubaki", "db", "status");
     result.assertSucceeded();
-    result.assertResponse("数据库状态：已连接，表数量：5");
+    result.assertResponse("数据库状态：已连接，表数量：6");
 
     var migration = server.executeConsole("kamitsubaki", "db", "migrate");
     migration.assertSucceeded();
-    migration.assertResponse("数据库已是最新版本：5");
+    migration.assertResponse("数据库已是最新版本：6");
   }
 
   @Test

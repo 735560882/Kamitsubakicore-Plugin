@@ -6,3 +6,7 @@ erosion:
     '0': 0.5
     '1': 1.0
     '6': 1.5
+
+emergency:
+  # 首次检查和降级检查所需的最低在线人数，填写正整数。
+  min-online-players: 3
