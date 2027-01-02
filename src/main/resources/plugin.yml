@@ -7,7 +7,7 @@ softdepend: [WorldEdit, WorldGuard]
 commands:
   kamitsubaki:
     description: 神椿市核心插件管理指令
-    usage: '/kamitsubaki <player|covenant|existence|block|db> ...'
+    usage: '/kamitsubaki <player|covenant|existence|block|event|db> ...'
 
 permissions:
   kamitsubaki.admin:

@@ -5,6 +5,8 @@ import com.kamitsubakicity.core.database.MigrationManager;
 import com.kamitsubakicity.core.erosion.api.BlockRegistry;
 import com.kamitsubakicity.core.erosion.command.BlockCommand;
 import com.kamitsubakicity.core.erosion.service.ErosionTicker;
+import com.kamitsubakicity.core.erosion.service.ThresholdTicker;
+import com.kamitsubakicity.core.event.command.EventCommand;
 import com.kamitsubakicity.core.player.api.Covenant;
 import com.kamitsubakicity.core.player.api.ExistenceDepletedEvent;
 import com.kamitsubakicity.core.player.api.ExistenceManager;
@@ -33,6 +35,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
   private PlayerDataManager players;
   private ExistenceManager existence;
   private ErosionTicker erosion;
+  private ThresholdTicker thresholds;
 
   @Override
   public void onEnable() {
@@ -45,6 +48,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
       var migration = migrations.migrate();
       getLogger().info("数据库迁移版本：" + migration.currentVersion());
       erosion = new ErosionTicker(this, database, BlockRegistry.load(this, database));
+      thresholds = new ThresholdTicker(this, database, erosion);
     } catch (IOException | SQLException | RuntimeException e) {
       getLogger().log(Level.SEVERE, "数据库或街区初始化失败", e);
       getServer().getPluginManager().disablePlugin(this);
@@ -73,6 +77,7 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
   private void registerCommands() {
     Map<String, BiConsumer<CommandSender, String[]>> commands =
         Map.of(
+            "event", new EventCommand(thresholds::pending, thresholds.minimum())::execute,
             "player", this::showPlayerInfo,
             "existence", this::handleExistence,
             "block", new BlockCommand(erosion)::execute,
@@ -305,6 +310,9 @@ public class KamitsubakiCore extends JavaPlugin implements Listener {
 
   @Override
   public void onDisable() {
+    if (thresholds != null) {
+      thresholds.close();
+    }
     if (erosion != null) {
       erosion.close();
     }
